@@ -1,0 +1,6 @@
+{
+  "name": "Route 73: Night Shift - Game Architecture",
+  "description": "Production-ready Unity C# Game Manager architecture and playable Route 73 inspection simulation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
