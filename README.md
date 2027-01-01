@@ -1,30 +1,26 @@
 # Route 73: Night Shift
 
-Route 73: Night Shift is a stylized interactive project built around a late-night road atmosphere and a focused, cinematic presentation.
+A night-shift guard-booth inspection game. The repo contains two parts:
 
-## Project status
+- **Unity project** (Unity `6000.5.2f1`): gameplay C# scripts in `Assets/_Route73/Scripts` (game state, anomaly manager, terminal OS, CCTV matrix, document scanner, fuse box minigame, environment controllers).
+- **Web companion app** (React 19 + Vite + Tailwind 4, in `src/`): an architecture viewer and playable inspection simulator with code viewer, narrative scripts, CCTV, power grid and document scanner panels.
 
-This README intentionally avoids claiming features that are not verified from the repository metadata. Review the current source tree to confirm the implemented gameplay, interaction model, supported platforms, and run workflow.
+## Run the web app
 
-## Local review
-
-1. Clone the repository.
-2. Inspect the root files to identify the project runtime or engine.
-3. Follow the checked-in package, engine, or build configuration as the source of truth.
+Requires Node.js 20+.
 
 ```bash
-git clone https://github.com/manav193/Route-73-Night-Shift.git
-cd Route-73-Night-Shift
+npm install
+npm run dev      # http://localhost:3000
+npm run build    # production build into dist/
+npm run lint     # TypeScript type-check (tsc --noEmit)
 ```
 
-## Documentation still needed
+No API key is required; the app makes no network calls.
 
-- Confirmed project summary
-- Technology stack
-- Run and build commands
-- Screenshots or gameplay preview
-- Controls and supported platforms
-- License information
+## Open the Unity project
+
+Open the repository root in Unity Hub with Unity 6000.5.2f1 (see `ProjectSettings/ProjectVersion.txt`). Unity will regenerate `Library/` and missing `.meta` files.
 
 ## Author
 

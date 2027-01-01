@@ -1,4 +1,4 @@
-﻿/[Ll]ibrary/
+/[Ll]ibrary/
 /[Tt]emp/
 /[Oo]bj/
 /[Bb]uild/
@@ -6,3 +6,15 @@
 /[Ll]ogs/
 /[Uu]ser[Ss]ettings/
 *.tmp
+
+# Node / Vite
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+
+# Unity
+*.csproj
+*.sln
+.vs/
