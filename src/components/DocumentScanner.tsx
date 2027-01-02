@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Vehicle } from '../types';
 import { Check, X, ShieldAlert, Thermometer, Volume2, FileCheck, Eye, HelpCircle } from 'lucide-react';
 
@@ -17,6 +17,10 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
 }) => {
   const [showHint, setShowHint] = useState<boolean>(false);
 
+  useEffect(() => {
+    setShowHint(false);
+  }, [vehicle?.id]);
+
   if (!vehicle) {
     return (
       <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center space-y-3">
@@ -30,7 +34,7 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
   }
 
   const doc = vehicle.document;
-  const isExpired = new Date(doc.expiryDate) < new Date('2026-07-26');
+  const isExpired = new Date(doc.expiryDate) < new Date();
   const plateMismatch = doc.vehiclePlate !== doc.actualPlateOnCar;
   const abnormalTemp = doc.thermalTemp < 30 || doc.thermalTemp > 40;
   const abnormalPitch = doc.audioPitch < 90 || doc.audioPitch > 300;

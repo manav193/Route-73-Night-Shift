@@ -213,7 +213,8 @@ namespace Route73.Controllers
 
         private void RestoreImmediate()
         {
-            if (mainCamera != null && CurrentState != TerminalState.Unfocused)
+            bool wasFocusedOrTransitioning = CurrentState != TerminalState.Unfocused;
+            if (mainCamera != null && wasFocusedOrTransitioning)
             {
                 mainCamera.transform.SetPositionAndRotation(originalCameraPosition, originalCameraRotation);
                 mainCamera.fieldOfView = originalFOV;
@@ -224,6 +225,12 @@ namespace Route73.Controllers
             if (playerControllerScript != null)
             {
                 playerControllerScript.enabled = true;
+            }
+
+            if (wasFocusedOrTransitioning)
+            {
+                Cursor.lockState = CursorLockMode.Locked;
+                Cursor.visible = false;
             }
         }
 

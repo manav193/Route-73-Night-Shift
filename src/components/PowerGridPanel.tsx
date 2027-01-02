@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Zap, AlertTriangle, RefreshCw, ShieldAlert, CheckCircle2 } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Zap, AlertTriangle } from 'lucide-react';
 
 interface PowerGridPanelProps {
   powerLevel: number;
@@ -15,15 +15,40 @@ export const PowerGridPanel: React.FC<PowerGridPanelProps> = ({
   onRestorePower
 }) => {
   const [breakerSwitches, setBreakerSwitches] = useState<boolean[]>([false, false, false]);
+  const restoreTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (isPowerOnline) {
+      if (restoreTimeoutRef.current !== null) {
+        clearTimeout(restoreTimeoutRef.current);
+        restoreTimeoutRef.current = null;
+      }
+      setBreakerSwitches([false, false, false]);
+    }
+  }, [isPowerOnline]);
+
+  useEffect(() => {
+    return () => {
+      if (restoreTimeoutRef.current !== null) {
+        clearTimeout(restoreTimeoutRef.current);
+        restoreTimeoutRef.current = null;
+      }
+    };
+  }, []);
 
   const handleToggleBreaker = (index: number) => {
+    if (restoreTimeoutRef.current !== null) {
+      return;
+    }
+
     const updated = [...breakerSwitches];
     updated[index] = !updated[index];
     setBreakerSwitches(updated);
 
     // If all 3 switches flipped on, restore power
     if (updated.every(s => s === true)) {
-      setTimeout(() => {
+      restoreTimeoutRef.current = setTimeout(() => {
+        restoreTimeoutRef.current = null;
         onRestorePower();
         setBreakerSwitches([false, false, false]);
       }, 300);

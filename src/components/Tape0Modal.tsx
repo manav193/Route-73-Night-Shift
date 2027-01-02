@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Disc, Play, Pause, Volume2, ShieldCheck, X, Sparkles } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Disc, Play, Pause, X, Sparkles } from 'lucide-react';
 
 interface Tape0ModalProps {
   isOpen: boolean;
@@ -15,6 +15,12 @@ export const Tape0Modal: React.FC<Tape0ModalProps> = ({
   onDiscoverTape0
 }) => {
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setIsPlaying(false);
+    }
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -93,7 +99,11 @@ export const Tape0Modal: React.FC<Tape0ModalProps> = ({
         {/* Secret Status */}
         <div className="p-3 bg-purple-500/10 border border-purple-500/30 rounded-xl flex items-center space-x-2 text-xs font-mono text-purple-300">
           <Sparkles className="w-4 h-4 text-purple-400 shrink-0" />
-          <span>Secret Tape #0 unlocked! Will be evaluated at 06:00 AM shift end for Secret Ending.</span>
+          <span>
+            {hasFoundTape0
+              ? 'Secret Tape #0 unlocked! Will be evaluated at 06:00 AM shift end for Secret Ending.'
+              : 'Press Play to listen and unlock Secret Tape #0 for the 06:00 AM shift evaluation.'}
+          </span>
         </div>
 
       </div>

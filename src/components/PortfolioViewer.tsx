@@ -8,10 +8,14 @@ export const PortfolioViewer: React.FC = () => {
 
   const activeAsset = PORTFOLIO_ASSETS.find(a => a.id === selectedAssetId) || PORTFOLIO_ASSETS[0];
 
-  const handleCopy = (id: string, content: string) => {
-    navigator.clipboard.writeText(content);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 2000);
+  const handleCopy = async (id: string, content: string) => {
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId(null), 2000);
+    } catch (err) {
+      console.error('Failed to copy markdown to clipboard:', err);
+    }
   };
 
   const renderIcon = (iconName: string) => {

@@ -52,6 +52,24 @@ export const ArchitectureDiagram: React.FC = () => {
       subscribers: ['CCTVController.cs', 'PostProcessVolume.cs'],
       payload: '(float duration)',
       description: 'Triggered when Tape #0 is inserted into VCR player. Distorts CCTV screen feeds for 5 seconds.'
+    },
+    'OnBreachStart': {
+      sender: 'GameStateManager.cs',
+      subscribers: ['AnomalyManager.cs', 'AudioEngine.cs', 'BoothLighting.cs', 'HUDAlerts.cs'],
+      payload: 'void',
+      description: 'Broadcasts a mimic breach emergency after repeated false approvals. Triggers lockdown alarms, camera shake, and breach overlay.'
+    },
+    'OnScoreUpdated': {
+      sender: 'AnomalyManager.cs',
+      subscribers: ['ScoreHUD.cs', 'ShiftEvaluationScreen.cs'],
+      payload: '(int correctCount, int totalCount, float accuracy)',
+      description: 'Dispatched after each inspection decision to keep live accuracy metrics and evaluation UI synchronized.'
+    },
+    'OnTape0Discovered': {
+      sender: 'AnomalyManager.cs',
+      subscribers: ['GameStateManager.cs', 'SaveSystem.cs', 'ShiftEvaluationScreen.cs'],
+      payload: 'void',
+      description: 'Raised when the player locates and plays Secret Tape #0, unlocking eligibility for the 06:00 AM Secret Ending.'
     }
   };
 

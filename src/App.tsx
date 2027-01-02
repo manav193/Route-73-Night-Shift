@@ -1,26 +1,36 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import { Navbar } from './components/Navbar';
 import { CodeViewer } from './components/CodeViewer';
-import { GameSimulator } from './components/GameSimulator';
+import { GameSimulator, SimulatorMetrics } from './components/GameSimulator';
 import { ArchitectureDiagram } from './components/ArchitectureDiagram';
 import { NarrativeViewer } from './components/NarrativeViewer';
 import { PortfolioViewer } from './components/PortfolioViewer';
+import { GameState } from './types';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<'code' | 'simulator' | 'architecture' | 'narrative' | 'portfolio'>('simulator');
+  const [metrics, setMetrics] = useState<SimulatorMetrics>({
+    inGameTime: '10:00 PM',
+    gameState: GameState.NormalShift,
+    accuracy: 100
+  });
+
+  const handleMetricsChange = useCallback((nextMetrics: SimulatorMetrics) => {
+    setMetrics(nextMetrics);
+  }, []);
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 font-sans selection:bg-amber-500/30 selection:text-amber-200 antialiased">
       <Navbar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
-        inGameTime="10:00 PM"
-        gameState="NormalShift"
-        accuracy={100}
+        inGameTime={metrics.inGameTime}
+        gameState={metrics.gameState}
+        accuracy={metrics.accuracy}
       />
 
       <main className="pb-16">
-        {activeTab === 'simulator' && <GameSimulator />}
+        {activeTab === 'simulator' && <GameSimulator onMetricsChange={handleMetricsChange} />}
         {activeTab === 'code' && <CodeViewer />}
         {activeTab === 'architecture' && <ArchitectureDiagram />}
         {activeTab === 'narrative' && <NarrativeViewer />}

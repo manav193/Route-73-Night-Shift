@@ -542,6 +542,7 @@ namespace Route73.Controllers
             GameStateManager.OnPowerCut += HandlePowerCut;
             GameStateManager.OnPowerRestored += HandlePowerRestored;
             RuntimeAnomalyManager.OnAnomalySpawned += HandleAnomalySpawned;
+            DocumentScanner.OnDriverDecisionMade += HandleDriverDecision;
             eventsSubscribed = true;
         }
 
@@ -555,6 +556,7 @@ namespace Route73.Controllers
             GameStateManager.OnPowerCut -= HandlePowerCut;
             GameStateManager.OnPowerRestored -= HandlePowerRestored;
             RuntimeAnomalyManager.OnAnomalySpawned -= HandleAnomalySpawned;
+            DocumentScanner.OnDriverDecisionMade -= HandleDriverDecision;
             eventsSubscribed = false;
         }
 
@@ -600,6 +602,19 @@ namespace Route73.Controllers
         }
 
         private void InvokeInterferenceChangedSafely(float interferenceAmount)
+        {
+            try
+            {
+                OnCCTVInterferenceChanged?.Invoke(interferenceAmount);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception, this);
+            }
+        }
+    }
+}
+ void InvokeInterferenceChangedSafely(float interferenceAmount)
         {
             try
             {
