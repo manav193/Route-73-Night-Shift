@@ -21,7 +21,8 @@ export enum AnomalyType {
   UnnaturalThermalSignature = 'UnnaturalThermalSignature',
   AudioFrequencyDistortion = 'AudioFrequencyDistortion',
   MimicIdentityMismatch = 'MimicIdentityMismatch',
-  MirrorReflectionDiscrepancy = 'MirrorReflectionDiscrepancy'
+  MirrorReflectionDiscrepancy = 'MirrorReflectionDiscrepancy',
+  UVWatermarkCorrupted = 'UVWatermarkCorrupted'
 }
 
 export enum AnomalySeverity {
@@ -43,6 +44,8 @@ export interface DriverDocument {
   thermalTemp: number; // Normal is ~36.5 - 37.2 C. Mimics might be 12 C or 45 C
   audioPitch: number; // Hz, normal voice ~120 - 200 Hz
   hasReflection: boolean;
+  uvWatermarkValid: boolean;
+  uvSealCode: string;
 }
 
 export interface Vehicle {
