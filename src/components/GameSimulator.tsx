@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { GameState, GameMode, AnomalyType, AnomalySeverity, Vehicle, GameStats, GameEventLog } from '../types';
 import { CCTVPanel } from './CCTVPanel';
 import { DocumentScanner } from './DocumentScanner';
@@ -6,30 +6,38 @@ import { PowerGridPanel } from './PowerGridPanel';
 import { EventConsole } from './EventConsole';
 import { Tape0Modal } from './Tape0Modal';
 import { createUVWatermarkData, canToggleUVTorch, isEditableKeyboardTarget } from '../utils/uvWatermark';
-import { Play, Pause, FastForward, RotateCcw, Clock, ShieldAlert, Sparkles, Award, AlertTriangle, CheckCircle2, Disc } from 'lucide-react';
+import { Play, Pause, RotateCcw, Clock, ShieldAlert, Sparkles, Award, Disc } from 'lucide-react';
 
-export const GameSimulator: React.FC = () => {
+export interface SimulatorMetrics {
+  inGameTime: string;
+  gameState: GameState;
+  accuracy: number;
+}
+
+interface GameSimulatorProps {
+  onMetricsChange?: (metrics: SimulatorMetrics) => void;
+}
+
+const TOTAL_SHIFT_MINUTES = 8 * 60; // 10:00 PM to 06:00 AM
+
+function formatShiftTime(hour24: number, minute: number): string {
+  const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
+  const paddedMinute = minute < 10 ? `0${minute}` : `${minute}`;
+  const period = hour24 >= 12 && hour24 < 24 ? 'PM' : 'AM';
+  return `${hour12}:${paddedMinute} ${period}`;
+}
+
+export const GameSimulator: React.FC<GameSimulatorProps> = ({ onMetricsChange }) => {
   // Game State & Mode
   const [gameState, setGameState] = useState<GameState>(GameState.NormalShift);
   const [gameMode, setGameMode] = useState<GameMode>(GameMode.QuickDemo);
-  const [hour24, setHour24] = useState<number>(22); // 22 = 10 PM
-  const [minute, setMinute] = useState<number>(0);
+  const [elapsedMinutes, setElapsedMinutes] = useState<number>(0); // 0 = 10:00 PM, 480 = 06:00 AM
   const [isClockRunning, setIsClockRunning] = useState<boolean>(true);
   const [timeMultiplier, setTimeMultiplier] = useState<number>(3); // Default 3x for QuickDemo mode
 
-  // Function to switch game mode from main menu controller
-  const selectGameMode = (mode: GameMode) => {
-    setGameMode(mode);
-    if (mode === GameMode.QuickDemo) {
-      setTimeMultiplier(3);
-      logEvent('MainMenuManager.LaunchMode', 'Selected Quick Demo / Recruiter Mode (3x Clock Speed, Fixed Triggers)', 'state');
-      logEvent('GameStateManager.ConfigureGameMode', 'Configured: QuickDemo (inGameMinutesPerRealSecond = 3.0f, Recruiter Metrics Summary enabled)', 'state');
-    } else {
-      setTimeMultiplier(1);
-      logEvent('MainMenuManager.LaunchMode', 'Selected Full Campaign (1x Speed, Dynamic 20%-85% Scaling)', 'state');
-      logEvent('GameStateManager.ConfigureGameMode', 'Configured: FullCampaign (inGameMinutesPerRealSecond = 1.0f)', 'state');
-    }
-  };
+  const hour24 = (22 + Math.floor(elapsedMinutes / 60)) % 24;
+  const minute = elapsedMinutes % 60;
+  const formattedShiftTime = formatShiftTime(hour24, minute);
 
   // Power System
   const [powerLevel, setPowerLevel] = useState<number>(100);
@@ -54,22 +62,77 @@ export const GameSimulator: React.FC = () => {
   const [isTape0ModalOpen, setIsTape0ModalOpen] = useState<boolean>(false);
   const [eventLogs, setEventLogs] = useState<GameEventLog[]>([]);
 
+  // Refs to avoid stale closures in timers and keep state updaters pure
+  const elapsedMinutesRef = useRef<number>(elapsedMinutes);
+  const hasFoundTape0Ref = useRef<boolean>(stats.hasFoundTape0);
+  const statsRef = useRef<GameStats>(stats);
+  const isPowerOnlineRef = useRef<boolean>(isPowerOnline);
+  const powerLevelRef = useRef<number>(powerLevel);
+  const pendingTimeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  elapsedMinutesRef.current = elapsedMinutes;
+  hasFoundTape0Ref.current = stats.hasFoundTape0;
+  statsRef.current = stats;
+  isPowerOnlineRef.current = isPowerOnline;
+  powerLevelRef.current = powerLevel;
+
+  const scheduleTimeout = useCallback((callback: () => void, delayMs: number) => {
+    const timeoutId = setTimeout(() => {
+      pendingTimeoutsRef.current = pendingTimeoutsRef.current.filter(id => id !== timeoutId);
+      callback();
+    }, delayMs);
+    pendingTimeoutsRef.current.push(timeoutId);
+  }, []);
+
+  const clearPendingTimeouts = useCallback(() => {
+    pendingTimeoutsRef.current.forEach(id => clearTimeout(id));
+    pendingTimeoutsRef.current = [];
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearPendingTimeouts();
+    };
+  }, [clearPendingTimeouts]);
+
   // Helper to add event log
-  const logEvent = (eventName: string, details: string, type: 'state' | 'time' | 'anomaly' | 'power' | 'breach' | 'secret') => {
-    const formattedTime = `${hour24 % 12 === 0 ? 12 : hour24 % 12}:${minute < 10 ? '0' : ''}${minute} ${hour24 >= 12 && hour24 < 24 ? 'PM' : 'AM'}`;
+  const logEvent = useCallback((
+    eventName: string,
+    details: string,
+    type: 'state' | 'time' | 'anomaly' | 'power' | 'breach' | 'secret',
+    overrideTime?: string
+  ) => {
+    const currentElapsed = elapsedMinutesRef.current;
+    const currentHour24 = (22 + Math.floor(currentElapsed / 60)) % 24;
+    const currentMinute = currentElapsed % 60;
+    const gameTime = overrideTime ?? formatShiftTime(currentHour24, currentMinute);
     const newLog: GameEventLog = {
       id: Math.random().toString(36).substring(2, 9),
       timestamp: new Date().toLocaleTimeString(),
-      gameTime: formattedTime,
+      gameTime,
       eventName,
       details,
       type
     };
     setEventLogs(prev => [newLog, ...prev.slice(0, 49)]);
+  }, []);
+
+  // Function to switch game mode from main menu controller
+  const selectGameMode = (mode: GameMode) => {
+    setGameMode(mode);
+    if (mode === GameMode.QuickDemo) {
+      setTimeMultiplier(3);
+      logEvent('MainMenuManager.LaunchMode', 'Selected Quick Demo / Recruiter Mode (3x Clock Speed, Fixed Triggers)', 'state');
+      logEvent('GameStateManager.ConfigureGameMode', 'Configured: QuickDemo (inGameMinutesPerRealSecond = 3.0f, Recruiter Metrics Summary enabled)', 'state');
+    } else {
+      setTimeMultiplier(1);
+      logEvent('MainMenuManager.LaunchMode', 'Selected Full Campaign (1x Speed, Dynamic 20%-85% Scaling)', 'state');
+      logEvent('GameStateManager.ConfigureGameMode', 'Configured: FullCampaign (inGameMinutesPerRealSecond = 1.0f)', 'state');
+    }
   };
 
   // Toggle UV Blacklight Torch ([F])
-  const toggleUVTorch = () => {
+  const toggleUVTorch = useCallback(() => {
     if (!canToggleUVTorch({
       hasVehicle: Boolean(currentVehicle),
       isPowerOnline,
@@ -85,7 +148,7 @@ export const GameSimulator: React.FC = () => {
       `UV Blacklight Torch ${nextActive ? 'ONLINE' : 'OFFLINE'}${nextActive && currentVehicle ? ` — Watermark: ${currentVehicle.document.uvSealCode}` : ''}`,
       'anomaly'
     );
-  };
+  }, [currentVehicle, isPowerOnline, isProcessingInspection, isUVTorchActive, logEvent]);
 
   // Keyboard shortcut [F] for UV Blacklight Torch
   useEffect(() => {
@@ -108,57 +171,58 @@ export const GameSimulator: React.FC = () => {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [currentVehicle, isPowerOnline, isProcessingInspection, isUVTorchActive, isTape0ModalOpen, gameState, hour24, minute]);
+  }, [toggleUVTorch, isTape0ModalOpen, gameState]);
+
+  // Trigger Power Outage
+  const triggerPowerCut = useCallback(() => {
+    isPowerOnlineRef.current = false;
+    setIsPowerOnline(false);
+    setIsUVTorchActive(false);
+    setGameState(GameState.PowerOutage);
+    logEvent('GameStateManager.OnPowerCut', 'CRITICAL: Booth power blackout triggered!', 'power');
+  }, [logEvent]);
 
   // 1. Clock Engine Effect (1 sec = 1 in-game minute scaled by timeMultiplier)
   useEffect(() => {
     if (!isClockRunning || gameState === GameState.GameWon || gameState === GameState.GameOver) return;
 
     const interval = setInterval(() => {
-      setMinute(prevMin => {
-        let newMin = prevMin + 1;
-        if (newMin >= 60) {
-          newMin = 0;
-          setHour24(prevHour => {
-            let nextHour = (prevHour + 1) % 24;
-            
-            // Broadcast OnHourPassed(int hour)
-            logEvent('GameStateManager.OnHourPassed', `Top of the hour reached: ${nextHour}:00`, 'time');
+      const nextElapsed = Math.min(TOTAL_SHIFT_MINUTES, elapsedMinutesRef.current + 1);
+      elapsedMinutesRef.current = nextElapsed;
+      setElapsedMinutes(nextElapsed);
 
-            // Shift End at 06:00 AM
-            if (nextHour === 6) {
-              setGameState(GameState.GameWon);
-              setIsClockRunning(false);
-              logEvent('GameStateManager.OnShiftEnd', `Shift Completed at 06:00 AM! Tape #0 Found: ${stats.hasFoundTape0}`, 'state');
-            }
-            return nextHour;
-          });
+      if (nextElapsed % 60 === 0) {
+        const nextHour = (22 + Math.floor(nextElapsed / 60)) % 24;
+        logEvent('GameStateManager.OnHourPassed', `Top of the hour reached: ${nextHour}:00`, 'time');
+
+        if (nextElapsed >= TOTAL_SHIFT_MINUTES) {
+          setGameState(GameState.GameWon);
+          setIsClockRunning(false);
+          logEvent('GameStateManager.OnShiftEnd', `Shift Completed at 06:00 AM! Tape #0 Found: ${hasFoundTape0Ref.current}`, 'state');
+          return;
         }
-        return newMin;
-      });
-
-      // Battery Drain
-      if (isPowerOnline) {
-        setPowerLevel(prev => {
-          const newLevel = Math.max(0, prev - 0.08);
-          if (newLevel <= 0) {
-            triggerPowerCut();
-          }
-          return newLevel;
-        });
       }
 
+      // Battery Drain
+      if (isPowerOnlineRef.current) {
+        const nextLevel = Math.max(0, powerLevelRef.current - 0.08);
+        powerLevelRef.current = nextLevel;
+        setPowerLevel(nextLevel);
+        if (nextLevel <= 0) {
+          triggerPowerCut();
+        }
+      }
     }, 1000 / timeMultiplier);
 
     return () => clearInterval(interval);
-  }, [isClockRunning, timeMultiplier, isPowerOnline, gameState, hour24, stats.hasFoundTape0]);
+  }, [isClockRunning, timeMultiplier, gameState, logEvent, triggerPowerCut]);
 
   // 2. Spawn Vehicle Logic
   const spawnVehicle = () => {
     if (currentVehicle || gameState === GameState.PowerOutage || gameState === GameState.BreachEvent) return;
 
     // Calculate anomaly chance based on hour (10 PM = 20%, 5 AM = 85%)
-    const hoursElapsed = hour24 >= 22 ? (hour24 - 22) : (hour24 + 2);
+    const hoursElapsed = Math.floor(elapsedMinutesRef.current / 60);
     const progress = Math.min(1, hoursElapsed / 7.0);
     const anomalyProbability = 0.20 + progress * 0.65;
 
@@ -172,6 +236,7 @@ export const GameSimulator: React.FC = () => {
     const names = ['John Miller', 'Elena Rostova', 'Marcus Vance', 'Clara Hayes', 'David Thorne', 'Aria Sterling'];
     const driverName = names[Math.floor(Math.random() * names.length)];
     const plate = `73-${Math.floor(100 + Math.random() * 800)}-X`;
+    const currentYear = new Date().getFullYear();
 
     let anomalyType = AnomalyType.None;
     let anomalySeverity = AnomalySeverity.Low;
@@ -180,7 +245,7 @@ export const GameSimulator: React.FC = () => {
     let thermalTemp = 36.5 + (Math.random() * 0.8 - 0.4);
     let voicePitch = 150 + Math.floor(Math.random() * 30);
     let hasReflection = true;
-    let expiryDate = '2028-11-15';
+    let expiryDate = `${currentYear + 2}-11-15`;
 
     if (isMimic) {
       const types = [
@@ -200,7 +265,7 @@ export const GameSimulator: React.FC = () => {
           description = 'License plate typo mismatch between document and bumper';
           break;
         case AnomalyType.ExpiredID:
-          expiryDate = '2022-04-10';
+          expiryDate = `${currentYear - 4}-04-10`;
           description = 'Driver ID permit is expired';
           break;
         case AnomalyType.UnnaturalThermalSignature:
@@ -306,8 +371,9 @@ export const GameSimulator: React.FC = () => {
 
     // If False Approval (Let Mimic In) -> Trigger Power Cut or Breach!
     if (approve && wasMimic) {
-      setTimeout(() => {
-        if (stats.falseApprovals >= 1) {
+      const nextFalseApprovals = statsRef.current.falseApprovals + 1;
+      scheduleTimeout(() => {
+        if (nextFalseApprovals >= 2) {
           triggerBreach();
         } else {
           triggerPowerCut();
@@ -316,26 +382,25 @@ export const GameSimulator: React.FC = () => {
     }
 
     // Reset vehicle
-    setTimeout(() => {
+    scheduleTimeout(() => {
       setCurrentVehicle(null);
       setIsUVTorchActive(false);
       setIsProcessingInspection(false);
-      if (gameState !== GameState.PowerOutage && gameState !== GameState.BreachEvent) {
-        setGameState(GameState.NormalShift);
-      }
+      setGameState(prev =>
+        prev === GameState.PowerOutage ||
+        prev === GameState.BreachEvent ||
+        prev === GameState.GameWon ||
+        prev === GameState.GameOver
+          ? prev
+          : GameState.NormalShift
+      );
     }, 1000);
-  };
-
-  // Trigger Power Outage
-  const triggerPowerCut = () => {
-    setIsPowerOnline(false);
-    setIsUVTorchActive(false);
-    setGameState(GameState.PowerOutage);
-    logEvent('GameStateManager.OnPowerCut', 'CRITICAL: Booth power blackout triggered!', 'power');
   };
 
   // Restore Power
   const restorePower = () => {
+    isPowerOnlineRef.current = true;
+    powerLevelRef.current = 60;
     setIsPowerOnline(true);
     setPowerLevel(60);
     setGameState(GameState.NormalShift);
@@ -357,20 +422,26 @@ export const GameSimulator: React.FC = () => {
 
   // Discover Tape #0
   const handleDiscoverTape0 = () => {
+    hasFoundTape0Ref.current = true;
     setStats(prev => ({ ...prev, hasFoundTape0: true }));
     logEvent('AnomalyManager.OnTape0Discovered', 'SECRET UNLOCKED: Tape #0 ("Project Mirror Transmission") acquired!', 'secret');
   };
 
   // Reset Shift
   const handleResetShift = () => {
-    setHour24(22);
-    setMinute(0);
+    clearPendingTimeouts();
+    elapsedMinutesRef.current = 0;
+    powerLevelRef.current = 100;
+    isPowerOnlineRef.current = true;
+    hasFoundTape0Ref.current = false;
+    setElapsedMinutes(0);
     setGameState(GameState.NormalShift);
     setIsClockRunning(true);
     setPowerLevel(100);
     setIsPowerOnline(true);
     setCurrentVehicle(null);
     setIsUVTorchActive(false);
+    setIsProcessingInspection(false);
     setStats({
       totalInspected: 0,
       correctApprovals: 0,
@@ -381,13 +452,21 @@ export const GameSimulator: React.FC = () => {
       hasFoundTape0: false
     });
     setEventLogs([]);
-    logEvent('GameStateManager.StartShift', 'Shift restarted at 10:00 PM.', 'state');
+    logEvent('GameStateManager.StartShift', 'Shift restarted at 10:00 PM.', 'state', '10:00 PM');
   };
 
   // Calculate Accuracy
   const accuracy = stats.totalInspected === 0
     ? 100
     : ((stats.correctApprovals + stats.correctRejections) / stats.totalInspected) * 100;
+
+  useEffect(() => {
+    onMetricsChange?.({
+      inGameTime: formattedShiftTime,
+      gameState,
+      accuracy
+    });
+  }, [formattedShiftTime, gameState, accuracy, onMetricsChange]);
 
   // Grade calculation
   const getGrade = () => {

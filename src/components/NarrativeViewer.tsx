@@ -14,10 +14,14 @@ export const NarrativeViewer: React.FC = () => {
   const allScripts = NARRATIVE_CATEGORIES.flatMap(c => c.scripts);
   const activeScript = allScripts.find(s => s.id === selectedScriptId) || activeCategory.scripts[0] || allScripts[0];
 
-  const handleCopy = (id: string, text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 2000);
+  const handleCopy = async (id: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId(null), 2000);
+    } catch (err) {
+      console.error('Failed to copy text to clipboard:', err);
+    }
   };
 
   const renderCategoryIcon = (iconName: string) => {

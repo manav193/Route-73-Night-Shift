@@ -40,6 +40,7 @@ export const EventConsole: React.FC<EventConsoleProps> = ({ logs, onClearLogs })
         ) : (
           logs.map((log) => {
             const isState = log.type === 'state';
+            const isTime = log.type === 'time';
             const isAnomaly = log.type === 'anomaly';
             const isPower = log.type === 'power';
             const isBreach = log.type === 'breach';
@@ -56,12 +57,14 @@ export const EventConsole: React.FC<EventConsoleProps> = ({ logs, onClearLogs })
                 {isAnomaly && <Radio className="w-3.5 h-3.5 text-cyan-400 shrink-0 mt-0.5" />}
                 {isBreach && <ShieldAlert className="w-3.5 h-3.5 text-red-500 shrink-0 mt-0.5 animate-pulse" />}
                 {isSecret && <Sparkles className="w-3.5 h-3.5 text-purple-400 shrink-0 mt-0.5" />}
+                {isTime && <Clock className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />}
                 {isState && <Clock className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />}
 
                 <div className="flex-1 min-w-0">
                   <span className={`font-bold ${
                     isBreach ? 'text-red-400' :
                     isPower ? 'text-amber-300' :
+                    isTime ? 'text-amber-200' :
                     isAnomaly ? 'text-cyan-300' :
                     isSecret ? 'text-purple-300' : 'text-emerald-300'
                   }`}>

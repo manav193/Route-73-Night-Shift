@@ -11,27 +11,37 @@ export const CodeViewer: React.FC = () => {
 
   const activeFile = CSHARP_CODE_FILES.find(f => f.id === selectedFileId) || CSHARP_CODE_FILES[0];
 
-  const handleCopyCode = (id: string, code: string) => {
-    navigator.clipboard.writeText(code);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 2000);
+  const handleCopyCode = async (id: string, code: string) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId(null), 2000);
+    } catch (err) {
+      console.error('Failed to copy code to clipboard:', err);
+    }
   };
 
-  const handleCopyAll = () => {
+  const handleCopyAll = async () => {
     const combined = CSHARP_CODE_FILES.map(f => `// ==========================================\n// FILE: ${f.filename}\n// ==========================================\n${f.code}`).join('\n\n');
-    navigator.clipboard.writeText(combined);
-    setCopyAllSuccess(true);
-    setTimeout(() => setCopyAllSuccess(false), 2500);
+    try {
+      await navigator.clipboard.writeText(combined);
+      setCopyAllSuccess(true);
+      setTimeout(() => setCopyAllSuccess(false), 2500);
+    } catch (err) {
+      console.error('Failed to copy scripts to clipboard:', err);
+    }
   };
 
   const handleDownloadFile = (file: CSharpCodeFile) => {
     const element = document.createElement('a');
     const blob = new Blob([file.code], { type: 'text/plain;charset=utf-8' });
-    element.href = URL.createObjectURL(blob);
+    const url = URL.createObjectURL(blob);
+    element.href = url;
     element.download = file.filename;
     document.body.appendChild(element);
     element.click();
     document.body.removeChild(element);
+    setTimeout(() => URL.revokeObjectURL(url), 0);
   };
 
   const filteredFiles = CSHARP_CODE_FILES.filter(f => 

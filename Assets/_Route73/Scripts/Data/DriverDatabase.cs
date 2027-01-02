@@ -59,6 +59,7 @@ namespace Route73.Data
         [SerializeField] private List<Sprite> anomalousPhotoSprites = new List<Sprite>();
 
         private readonly List<DriverData> generatedFallbackProfiles = new List<DriverData>();
+        private readonly List<DriverData> generatedRuntimeProfiles = new List<DriverData>();
 
         /// <summary>Gets the active driver database.</summary>
         public static DriverDatabase Instance { get; private set; }
@@ -96,6 +97,16 @@ namespace Route73.Data
                     Destroy(generatedFallbackProfiles[index]);
                 }
             }
+
+            for (int index = 0; index < generatedRuntimeProfiles.Count; index++)
+            {
+                if (generatedRuntimeProfiles[index] != null)
+                {
+                    Destroy(generatedRuntimeProfiles[index]);
+                }
+            }
+
+            generatedRuntimeProfiles.Clear();
         }
 
         /// <summary>Generates a clean human or mutated Mimic profile.</summary>
@@ -116,6 +127,7 @@ namespace Route73.Data
             }
 
             ActiveDriver = template.Clone();
+            generatedRuntimeProfiles.Add(ActiveDriver);
             ActiveDriver.isAnomalous = isMimic;
             if (isMimic)
             {
