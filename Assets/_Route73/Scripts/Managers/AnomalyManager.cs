@@ -398,6 +398,7 @@ namespace Route73.Managers
 
             DocumentScanner.OnDriverDecisionMade += HandleDriverDecision;
             GameStateManager.OnGameModeSelected += HandleGameModeSelected;
+            GameStateManager.OnShiftStarted += ResetForNewShift;
             eventsSubscribed = true;
         }
 
@@ -410,6 +411,7 @@ namespace Route73.Managers
 
             DocumentScanner.OnDriverDecisionMade -= HandleDriverDecision;
             GameStateManager.OnGameModeSelected -= HandleGameModeSelected;
+            GameStateManager.OnShiftStarted -= ResetForNewShift;
             eventsSubscribed = false;
         }
 

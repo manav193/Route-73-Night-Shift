@@ -188,6 +188,14 @@ namespace Route73.Environment
 
             barrierArmTransform.localRotation = Quaternion.Euler(barrierClosedRotation);
             IsBarrierLocked = true;
+
+            if (CurrentState == VehicleFlowState.StoppedAtInspection && activeVehicle != null)
+            {
+                GameObject deniedVehicle = activeVehicle.gameObject;
+                ResetFlowState();
+                InvokeEventSafely(OnVehicleDeparted);
+                Destroy(deniedVehicle);
+            }
         }
 
         private IEnumerator ApproachRoutine()
