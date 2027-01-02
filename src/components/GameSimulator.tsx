@@ -5,6 +5,7 @@ import { DocumentScanner } from './DocumentScanner';
 import { PowerGridPanel } from './PowerGridPanel';
 import { EventConsole } from './EventConsole';
 import { Tape0Modal } from './Tape0Modal';
+import { createUVWatermarkData, canToggleUVTorch, isEditableKeyboardTarget } from '../utils/uvWatermark';
 import { Play, Pause, RotateCcw, Clock, ShieldAlert, Sparkles, Award, Disc } from 'lucide-react';
 
 export interface SimulatorMetrics {
@@ -45,6 +46,7 @@ export const GameSimulator: React.FC<GameSimulatorProps> = ({ onMetricsChange })
   // Vehicles & Inspection
   const [currentVehicle, setCurrentVehicle] = useState<Vehicle | null>(null);
   const [isProcessingInspection, setIsProcessingInspection] = useState<boolean>(false);
+  const [isUVTorchActive, setIsUVTorchActive] = useState<boolean>(false);
 
   // Metrics & Tape 0
   const [stats, setStats] = useState<GameStats>({
@@ -129,10 +131,53 @@ export const GameSimulator: React.FC<GameSimulatorProps> = ({ onMetricsChange })
     }
   };
 
+  // Toggle UV Blacklight Torch ([F])
+  const toggleUVTorch = useCallback(() => {
+    if (!canToggleUVTorch({
+      hasVehicle: Boolean(currentVehicle),
+      isPowerOnline,
+      isProcessing: isProcessingInspection
+    })) {
+      return;
+    }
+
+    const nextActive = !isUVTorchActive;
+    setIsUVTorchActive(nextActive);
+    logEvent(
+      'PlayerInteraction.OnUVTorchToggled',
+      `UV Blacklight Torch ${nextActive ? 'ONLINE' : 'OFFLINE'}${nextActive && currentVehicle ? ` — Watermark: ${currentVehicle.document.uvSealCode}` : ''}`,
+      'anomaly'
+    );
+  }, [currentVehicle, isPowerOnline, isProcessingInspection, isUVTorchActive, logEvent]);
+
+  // Keyboard shortcut [F] for UV Blacklight Torch
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || isEditableKeyboardTarget(e.target)) {
+        return;
+      }
+      if (
+        isTape0ModalOpen ||
+        gameState === GameState.BreachEvent ||
+        gameState === GameState.GameWon ||
+        gameState === GameState.GameOver
+      ) {
+        return;
+      }
+      if (e.key === 'f' || e.key === 'F') {
+        toggleUVTorch();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [toggleUVTorch, isTape0ModalOpen, gameState]);
+
   // Trigger Power Outage
   const triggerPowerCut = useCallback(() => {
     isPowerOnlineRef.current = false;
     setIsPowerOnline(false);
+    setIsUVTorchActive(false);
     setGameState(GameState.PowerOutage);
     logEvent('GameStateManager.OnPowerCut', 'CRITICAL: Booth power blackout triggered!', 'power');
   }, [logEvent]);
@@ -208,7 +253,8 @@ export const GameSimulator: React.FC<GameSimulatorProps> = ({ onMetricsChange })
         AnomalyType.ExpiredID,
         AnomalyType.UnnaturalThermalSignature,
         AnomalyType.AudioFrequencyDistortion,
-        AnomalyType.MirrorReflectionDiscrepancy
+        AnomalyType.MirrorReflectionDiscrepancy,
+        AnomalyType.UVWatermarkCorrupted
       ];
       anomalyType = types[Math.floor(Math.random() * types.length)];
       anomalySeverity = AnomalySeverity.High;
@@ -234,8 +280,14 @@ export const GameSimulator: React.FC<GameSimulatorProps> = ({ onMetricsChange })
           hasReflection = false;
           description = 'Driver lacks rearview mirror reflection';
           break;
+        case AnomalyType.UVWatermarkCorrupted:
+          description = 'Corrupted / forged UV security watermark on driver permit';
+          break;
       }
     }
+
+    const entryPermitCode = `PRM-${Math.floor(100 + Math.random() * 900)}`;
+    const uvData = createUVWatermarkData(entryPermitCode, anomalyType === AnomalyType.UVWatermarkCorrupted);
 
     const newVehicle: Vehicle = {
       id,
@@ -253,15 +305,17 @@ export const GameSimulator: React.FC<GameSimulatorProps> = ({ onMetricsChange })
         expiryDate,
         vehiclePlate: docPlate,
         actualPlateOnCar: plate,
-        entryPermitCode: `PRM-${Math.floor(100 + Math.random() * 900)}`,
+        entryPermitCode,
         photoUrl: `https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80`,
         thermalTemp,
         audioPitch: voicePitch,
-        hasReflection
+        hasReflection,
+        ...uvData
       }
     };
 
     setCurrentVehicle(newVehicle);
+    setIsUVTorchActive(false);
     setGameState(GameState.InspectionMode);
     logEvent('AnomalyManager.OnAnomalySpawned', `Vehicle ${id} approached gate. IsMimic: ${isMimic}, Anomaly: ${anomalyType}`, 'anomaly');
   };
@@ -330,6 +384,7 @@ export const GameSimulator: React.FC<GameSimulatorProps> = ({ onMetricsChange })
     // Reset vehicle
     scheduleTimeout(() => {
       setCurrentVehicle(null);
+      setIsUVTorchActive(false);
       setIsProcessingInspection(false);
       setGameState(prev =>
         prev === GameState.PowerOutage ||
@@ -385,6 +440,7 @@ export const GameSimulator: React.FC<GameSimulatorProps> = ({ onMetricsChange })
     setPowerLevel(100);
     setIsPowerOnline(true);
     setCurrentVehicle(null);
+    setIsUVTorchActive(false);
     setIsProcessingInspection(false);
     setStats({
       totalInspected: 0,
@@ -585,6 +641,9 @@ export const GameSimulator: React.FC<GameSimulatorProps> = ({ onMetricsChange })
             onApprove={() => handleInspectionDecision(true)}
             onDeny={() => handleInspectionDecision(false)}
             isProcessing={isProcessingInspection}
+            isPowerOnline={isPowerOnline}
+            isUVTorchActive={isUVTorchActive}
+            onToggleUVTorch={toggleUVTorch}
           />
         </div>
 

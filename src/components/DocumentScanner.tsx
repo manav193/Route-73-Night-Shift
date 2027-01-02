@@ -1,19 +1,25 @@
 import React, { useState, useEffect } from 'react';
 import { Vehicle } from '../types';
-import { Check, X, ShieldAlert, Thermometer, Volume2, FileCheck, Eye, HelpCircle } from 'lucide-react';
+import { Check, X, ShieldAlert, ShieldCheck, Thermometer, Volume2, FileCheck, Eye, HelpCircle, Flashlight } from 'lucide-react';
 
 interface DocumentScannerProps {
   vehicle: Vehicle | null;
   onApprove: () => void;
   onDeny: () => void;
   isProcessing: boolean;
+  isPowerOnline: boolean;
+  isUVTorchActive: boolean;
+  onToggleUVTorch: () => void;
 }
 
 export const DocumentScanner: React.FC<DocumentScannerProps> = ({
   vehicle,
   onApprove,
   onDeny,
-  isProcessing
+  isProcessing,
+  isPowerOnline,
+  isUVTorchActive,
+  onToggleUVTorch
 }) => {
   const [showHint, setShowHint] = useState<boolean>(false);
 
@@ -39,12 +45,13 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
   const abnormalTemp = doc.thermalTemp < 30 || doc.thermalTemp > 40;
   const abnormalPitch = doc.audioPitch < 90 || doc.audioPitch > 300;
   const missingReflection = !doc.hasReflection;
+  const effectiveUVActive = isUVTorchActive && isPowerOnline;
 
   return (
     <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-5">
       
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
         <div>
           <div className="flex items-center space-x-2">
             <span className="font-mono text-xs font-bold text-amber-400">INSPECTION CLIPBOARD</span>
@@ -57,21 +64,46 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
           </h3>
         </div>
 
-        <button
-          onClick={() => setShowHint(!showHint)}
-          className="flex items-center space-x-1 text-[11px] font-mono px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
-          title="Toggle Inspector Analysis Notes"
-        >
-          <HelpCircle className="w-3.5 h-3.5 text-amber-400" />
-          <span>{showHint ? 'Hide Notes' : 'Inspect Notes'}</span>
-        </button>
+        <div className="flex items-center space-x-2">
+          <button
+            id="toggle-uv-torch-btn"
+            type="button"
+            aria-pressed={effectiveUVActive}
+            disabled={!isPowerOnline || isProcessing}
+            onClick={onToggleUVTorch}
+            className={`flex items-center space-x-1.5 text-[11px] font-mono px-2.5 py-1 rounded-lg border transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+              effectiveUVActive
+                ? 'bg-purple-600/30 border-purple-400/70 text-purple-200 shadow-md shadow-purple-500/20'
+                : 'bg-slate-800 border-slate-700 hover:bg-slate-700 hover:border-purple-500/50 text-slate-300'
+            }`}
+          >
+            <Flashlight className={`w-3.5 h-3.5 ${effectiveUVActive ? 'text-purple-300' : 'text-purple-400'}`} aria-hidden="true" />
+            <span>UV Blacklight</span>
+            <kbd className="text-[10px] px-1 rounded bg-slate-950/60 border border-slate-700 text-slate-300">F</kbd>
+          </button>
+
+          <button
+            onClick={() => setShowHint(!showHint)}
+            className="flex items-center space-x-1 text-[11px] font-mono px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
+            title="Toggle Inspector Analysis Notes"
+          >
+            <HelpCircle className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
+            <span>{showHint ? 'Hide Notes' : 'Inspect Notes'}</span>
+          </button>
+        </div>
       </div>
 
       {/* Driver ID Card & Verification Document */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         
         {/* Document Card */}
-        <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3 font-mono text-xs">
+        <div
+          className={`rounded-xl p-4 space-y-3 font-mono text-xs border transition-all ${
+            effectiveUVActive
+              ? 'border-purple-500/60 bg-purple-950/20 shadow-lg shadow-purple-500/10'
+              : 'bg-slate-950 border-slate-800'
+          }`}
+        >
           <div className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold border-b border-slate-800/80 pb-1">
             Driver Identification Permit
           </div>
@@ -119,6 +151,36 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
               <span className="text-cyan-300">{doc.entryPermitCode}</span>
             </div>
           </div>
+
+          {/* UV Security Watermark Overlay Panel */}
+          {effectiveUVActive ? (
+            doc.uvWatermarkValid ? (
+              <div className="p-2.5 rounded-lg border border-purple-400/40 bg-purple-500/15 text-purple-200 space-y-0.5">
+                <div className="flex items-center space-x-1.5 text-[10px] font-bold uppercase tracking-wider">
+                  <ShieldCheck className="w-3.5 h-3.5 text-purple-300 shrink-0" aria-hidden="true" />
+                  <span>UV Seal Verified</span>
+                </div>
+                <div className="text-[11px] font-bold text-purple-100">{doc.uvSealCode}</div>
+                <div className="text-[9px] text-purple-300/80 uppercase tracking-wider">
+                  Route 73 Sector Authority
+                </div>
+              </div>
+            ) : (
+              <div className="p-2.5 rounded-lg border border-red-500/60 bg-red-950/60 text-red-300 space-y-0.5 animate-pulse">
+                <div className="flex items-center space-x-1.5 text-[10px] font-bold uppercase tracking-wider">
+                  <ShieldAlert className="w-3.5 h-3.5 text-red-400 shrink-0" aria-hidden="true" />
+                  <span>UV Watermark Corrupted!</span>
+                </div>
+                <div className="text-[11px] font-bold text-red-200">{doc.uvSealCode}</div>
+              </div>
+            )
+          ) : (
+            <div className="p-2 rounded-lg border border-dashed border-slate-800 bg-slate-900/60 text-[10px] text-slate-500 text-center uppercase tracking-wider">
+              {!isPowerOnline
+                ? 'UV Watermark: Booth Power Offline'
+                : 'UV Watermark: Hidden (Toggle UV Blacklight [F])'}
+            </div>
+          )}
         </div>
 
         {/* Biometric & Sensor Scanner */}
@@ -131,7 +193,7 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
             {/* Thermal Sensor */}
             <div className="bg-slate-900 p-2 rounded-lg border border-slate-800 flex items-center justify-between">
               <div className="flex items-center space-x-2">
-                <Thermometer className="w-4 h-4 text-amber-400" />
+                <Thermometer className="w-4 h-4 text-amber-400" aria-hidden="true" />
                 <span className="text-slate-400">Thermal Body Temp:</span>
               </div>
               <span className={`font-bold ${abnormalTemp ? 'text-red-400' : 'text-emerald-400'}`}>
@@ -142,7 +204,7 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
             {/* Audio Voice Frequency */}
             <div className="bg-slate-900 p-2 rounded-lg border border-slate-800 flex items-center justify-between">
               <div className="flex items-center space-x-2">
-                <Volume2 className="w-4 h-4 text-cyan-400" />
+                <Volume2 className="w-4 h-4 text-cyan-400" aria-hidden="true" />
                 <span className="text-slate-400">Audio Voice Pitch:</span>
               </div>
               <span className={`font-bold ${abnormalPitch ? 'text-red-400' : 'text-cyan-300'}`}>
@@ -153,11 +215,34 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
             {/* Rearview Reflection */}
             <div className="bg-slate-900 p-2 rounded-lg border border-slate-800 flex items-center justify-between">
               <div className="flex items-center space-x-2">
-                <Eye className="w-4 h-4 text-purple-400" />
+                <Eye className="w-4 h-4 text-purple-400" aria-hidden="true" />
                 <span className="text-slate-400">Mirror Reflection:</span>
               </div>
               <span className={`font-bold ${missingReflection ? 'text-red-400' : 'text-emerald-400'}`}>
                 {doc.hasReflection ? 'Present' : 'NONE DETECTED (MIMIC!)'}
+              </span>
+            </div>
+
+            {/* UV Security Seal */}
+            <div className="bg-slate-900 p-2 rounded-lg border border-slate-800 flex items-center justify-between gap-2">
+              <div className="flex items-center space-x-2 shrink-0">
+                <Flashlight className="w-4 h-4 text-purple-400" aria-hidden="true" />
+                <span className="text-slate-400">UV Security Seal:</span>
+              </div>
+              <span
+                className={`text-right ${
+                  !effectiveUVActive
+                    ? 'text-slate-500'
+                    : doc.uvWatermarkValid
+                      ? 'text-purple-300 font-bold'
+                      : 'text-red-400 font-bold'
+                }`}
+              >
+                {!effectiveUVActive
+                  ? 'Unscanned (Press [F])'
+                  : doc.uvWatermarkValid
+                    ? `Authentic (${doc.uvSealCode})`
+                    : 'FORGED / CORRUPTED (MIMIC!)'}
               </span>
             </div>
           </div>
